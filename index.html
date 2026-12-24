@@ -1,29 +1,150 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Booth Racer</title>
-<style>body{margin:0;font-family:system-ui;background:#0b1020;color:#fff;text-align:center}canvas{background:linear-gradient(#1b2a52,#0b1020);border:2px solid #4cc9f0;border-radius:12px;max-width:96vw}button{padding:10px 22px;font-size:18px;border-radius:8px;border:0;background:#f72585;color:#fff;cursor:pointer}</style></head>
-<body><h1>🏎️ Booth Racer</h1><p>Race your caster booth! ← → steer, ↑ boost. Dodge cables &amp; cameras, grab coffee ☕.</p>
-<p>Score: <b id="s">0</b> &nbsp; Best: <b id="b">0</b></p>
-<canvas id="c" width="480" height="560"></canvas><br><br><button onclick="start()">Start Race</button>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#153457,#060b19 75%);min-height:100vh;color:#effaff;font:15px system-ui}
+main{width:min(96%,800px);margin:auto;padding:12px 0}header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:6px}
+h1{font:italic 900 clamp(21px,5vw,34px) system-ui;margin:0;letter-spacing:-1px}em,b,small{color:#57eaff}small,h2,.stats{font:bold 13px monospace;letter-spacing:1px}
+section{display:grid;grid-template-columns:minmax(0,480px) 1fr;gap:16px;margin-top:10px}aside,canvas,button,select,a{border:1px solid #2d5175;border-radius:12px;background:#101d33;color:inherit}
+canvas{display:block;width:100%;touch-action:none}aside{padding:16px}p,li{line-height:1.6;color:#bed1e8}li::marker{color:#57eaff}
+button,select,a{font:bold 14px system-ui;cursor:pointer;padding:0 10px;min-height:44px;touch-action:manipulation}button:active{background:#286697}#go,a{background:#57eaff;color:#04162d}a{display:grid;place-items:center;text-decoration:none} [hidden]{display:none}
+nav,.stats{margin:8px 0}nav>*{flex:1}#go{flex:2}#feed{color:#ff92bb;font: bold 14px monospace}#result{font-weight:bold;color:white}
+@media(max-width:700px){section{display:block}article{width:min(100%,max(255px,calc(85dvh - 190px)));margin:auto}aside{margin-top:12px}nav>*{padding:0 4px}header small{font-size:10px}}
+</style></head>
+<body><main><header><div><small>CLOUD9 × JETBRAINS / ARCADE</small><h1>BOOTH <em>RACER</em></h1></div><button id="sound">Sound: on</button></header>
+<section><article>
+<div class="stats"><span>PTS <b id="s">0</b></span><span id="stage"></span><span>BEST <b id="b">0</b></span></div>
+<canvas id="c" width="480" height="560" aria-label="Race track: steer left or right to dodge cameras and cables"></canvas>
+<nav><select id="mode" aria-label="Difficulty"><option>Rookie</option><option selected>Pro</option><option>Elite</option></select><button id="go">Start race</button><button id="boost">Boost ↑</button></nav>
+<a id="save" download="booth-racer.png" hidden>Save share card · PNG</a>
+</article><aside><small>GRID / SIMULATED FEED</small><p id="feed"></p><p id="result" role="status">Ready for broadcast</p>
+<h2>LOCAL TOP 5</h2><ol id="board"></ol><h2>CASTER GUIDE</h2>
+<p>← → or drag to steer. Hold ↑ or Boost for double pace and distance points.</p><p>☕ Coffee +200<br>🎥 Cameras &amp; 🔌 cables end your run. Survive all three rounds!</p></aside></section></main>
 <script>
-const cv=document.getElementById('c'),x=cv.getContext('2d');let p,o,score,speed,run,keys={};
-addEventListener('keydown',e=>keys[e.key]=1);addEventListener('keyup',e=>keys[e.key]=0);
-cv.addEventListener('touchmove',e=>{p.x=e.touches[0].clientX-cv.getBoundingClientRect().left-25;e.preventDefault()},{passive:false});
-function start(){p={x:215,y:470};o=[];score=0;speed=4;run=1;loop()}
-function spawn(){const t=Math.random()<.25?'☕':(Math.random()<.5?'🎥':'🔌');o.push({x:20+Math.random()*410,y:-40,t})}
-function loop(){if(!run)return;score++;if(score%45==0)spawn();speed=4+score/900;
-if(keys.ArrowLeft)p.x-=6;if(keys.ArrowRight)p.x+=6;if(keys.ArrowUp)speed+=4;
-p.x=Math.max(10,Math.min(420,p.x));
-x.clearRect(0,0,480,560);x.fillStyle='#223';x.fillRect(40,0,400,560);
-x.strokeStyle='#fff';x.setLineDash([30,30]);x.lineDashOffset=-score*2;
-[140,240,340].forEach(l=>{x.beginPath();x.moveTo(l,0);x.lineTo(l,560);x.stroke()});
-x.font='44px serif';x.fillText('🎙️',p.x,p.y+40);x.font='16px sans-serif';x.fillStyle='#4cc9f0';x.fillText('BOOTH',p.x+2,p.y+58);
-o=o.filter(e=>e.y<600);for(const e of o){e.y+=speed;x.font='36px serif';x.fillText(e.t,e.x,e.y);
-if(Math.abs(e.x-p.x)<38&&Math.abs(e.y-(p.y+30))<42){if(e.t=='☕'){score+=200;e.y=999}else{run=0;
-let best=Math.max(score,+localStorage.br||0);localStorage.br=best;
-x.fillStyle='#fff';x.font='bold 34px sans-serif';x.fillText('CRASHED! '+score,130,280)}}}
-document.getElementById('s').textContent=score;document.getElementById('b').textContent=localStorage.br||0;
-requestAnimationFrame(loop)}
-document.getElementById('b').textContent=localStorage.br||0;
-x.fillStyle='#fff';x.font='24px sans-serif';x.fillText('Press Start Race',150,280);
+const $=id=>document.getElementById(id),cv=$('c'),x=cv.getContext('2d'),mode=$('mode');
+const rounds=[{name:'OPENING',kills:2},{name:'RETAKE',kills:5},{name:'CLUTCH',kills:8}];
+const keys=new Set(),scores={},duration=900;
+let p=240,o=[],score=0,ticks=0,level=0,road=0,next=0,run=false,held=false,enabled=true,audio,last,lag;
+function tone(hz){
+  if(!enabled||!window.AudioContext)return;
+  audio??=new AudioContext();
+  const wave=audio.createOscillator(),gain=audio.createGain();
+  wave.frequency.value=hz;
+  gain.gain.value=.08;
+  gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);
+  wave.connect(gain).connect(audio.destination);
+  wave.start();wave.stop(audio.currentTime+.2);
+}
+$('sound').onclick=()=>{enabled=!enabled;$('sound').textContent='Sound: '+(enabled?'on':'off');tone(660)};
+addEventListener('keydown',e=>{
+  if(run&&['ArrowLeft','ArrowRight','ArrowUp'].includes(e.key)){e.preventDefault();keys.add(e.key)}
+});
+addEventListener('keyup',e=>keys.delete(e.key));
+addEventListener('blur',()=>{keys.clear();held=false});
+function steer(e){
+  const box=cv.getBoundingClientRect();
+  if(run)p=Math.max(65,Math.min(415,(e.clientX-box.left)*480/box.width));
+}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);steer(e)};
+cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId))steer(e)};
+$('boost').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);held=true};
+$('boost').onlostpointercapture=()=>held=false;
+function ranking(points){
+  const key='br.top.'+mode.value;
+  if(!scores[key]){
+    scores[key]=[];
+    try{
+      const saved=JSON.parse(localStorage.getItem(key)||'[]');
+      if(Array.isArray(saved))scores[key]=saved.filter(Number.isSafeInteger).slice(0,5);
+    }catch{}
+  }
+  const list=scores[key];
+  if(points!==undefined){
+    list.push(points);list.sort((a,b)=>b-a);list.splice(5);
+    try{localStorage.setItem(key,JSON.stringify(list))}catch{}
+  }
+  $('b').textContent=list[0]||0;
+  $('board').replaceChildren(...(list.length?list:['No runs yet']).map(n=>{
+    const li=document.createElement('li');li.textContent=n;return li;
+  }));
+}
+function feed(){
+  const r=rounds[level];
+  $('stage').textContent=`R${level+1} / 3`;
+  $('feed').textContent=`${r.name} · ${r.kills} kills · ${r.kills+mode.selectedIndex} pressure`;
+}
+function start(){
+  if(run)return;
+  run=true;mode.disabled=true;$('save').hidden=true;
+  p=240;o=[];score=ticks=level=road=lag=0;next=100;
+  $('result').textContent='On air · 45 seconds to victory';$('go').disabled=true;
+  feed();tone(440);last=performance.now();requestAnimationFrame(loop);
+}
+function finish(title){
+  run=false;keys.clear();held=false;mode.disabled=false;$('go').disabled=false;$('go').textContent='Race again';
+  ranking(score);tone(title==='VICTORY'?880:110);
+  $('result').textContent=`${title} · ${mode.value} · ${score} pts`;
+  draw(title);
+  const card=document.createElement('canvas');card.width=1200;card.height=630;
+  const ctx=card.getContext('2d');ctx.fillStyle='#071329';ctx.fillRect(0,0,1200,630);
+  ctx.drawImage(cv,675,35);
+  function label(text,y,size,color='#57eaff'){
+    ctx.fillStyle=color;ctx.font=`bold ${size}px system-ui`;ctx.fillText(text,50,y,590);
+  }
+  label('CLOUD9 × JETBRAINS / ARCADE',95,26);label('BOOTH RACER',200,74,'white');
+  label(`${score} PTS`,350,100);label(`${mode.value} · ${rounds[level].name} · ${title}`,450,36,'white');
+  label('lhgsjm.github.io/booth-racer/',565,29);
+  $('save').href=card.toDataURL();$('save').hidden=false;
+}
+function step(){
+  const pace=held||keys.has('ArrowUp')?2:1;
+  const pressure=rounds[level].kills+mode.selectedIndex;
+  const speed=(2.5+pressure*.45)*pace;
+  score+=pace;road+=speed;
+  p=Math.max(65,Math.min(415,p+7*(keys.has('ArrowRight')-keys.has('ArrowLeft'))));
+  if(road>=next){
+    next=road+220-pressure*10;
+    o.push({x:65+350*Math.random(),y:-25,t:Math.random()<.25?'☕':Math.random()<.5?'🎥':'🔌'});
+  }
+  for(const e of o){
+    e.y+=speed;
+    if(Math.abs(e.x-p)<39&&Math.abs(e.y-490)<40){
+      if(e.t!=='☕')return finish('CRASHED');
+      score+=200;e.y=600;tone(960);
+    }
+  }
+  o=o.filter(e=>e.y<590);
+  if(++ticks===duration*3)return finish('VICTORY');
+  if(ticks%duration===0){level++;feed();tone(720)}
+}
+function draw(title){
+  $('s').textContent=score;
+  const accent=['#57eaff','#ab92ff','#ff669c'][level];
+  x.fillStyle='#070d20';x.fillRect(0,0,480,560);
+  x.fillStyle='#142441';x.fillRect(40,0,400,560);
+  x.fillStyle=accent;
+  for(const edge of [34,440])x.fillRect(edge,0,6,560);
+  for(let y=road%64-64;y<560;y+=64){
+    x.fillStyle='#365079';for(const lane of [140,240,340])x.fillRect(lane,y,3,32);
+    x.fillStyle=accent;for(const edge of [12,458])x.fillRect(edge,y,10,18);
+  }
+  x.fillRect(40,0,400*ticks/(duration*3),8);
+  x.textAlign='center';x.font='36px system-ui';
+  for(const e of o)x.fillText(e.t,e.x,e.y+12);
+  x.fillStyle=accent;x.fillRect(p-26,462,52,62);x.fillStyle='#071329';x.fillRect(p-23,465,46,42);
+  x.fillText('🎙️',p,499);x.font='bold 13px monospace';x.fillText('BOOTH',p,520);
+  if(title){
+    x.fillStyle='#071329ed';x.fillRect(40,185,400,146);
+    x.fillStyle=accent;x.font='italic 900 42px system-ui';x.fillText(title,240,250);
+    x.fillStyle='white';x.font='bold 18px monospace';x.fillText(ticks||score?`${score} PTS`:'DODGE 🎥 🔌   /   GRAB ☕',240,295);
+  }
+}
+function loop(now){
+  lag+=Math.min(100,now-last);last=now;
+  while(run&&lag>=1000/60){lag-=1000/60;step()}
+  if(run){draw();$('go').textContent=Math.ceil((2700-ticks)/60)+'s left';requestAnimationFrame(loop)}
+}
+$('go').onclick=start;
+mode.onchange=()=>{ranking();feed()};
+mode.onchange();draw('ON THE GRID');
 </script></body></html>
