@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Booth Racer</title>
+<style>body{margin:0;font-family:system-ui;background:#0b1020;color:#fff;text-align:center}canvas{background:linear-gradient(#1b2a52,#0b1020);border:2px solid #4cc9f0;border-radius:12px;max-width:96vw}button{padding:10px 22px;font-size:18px;border-radius:8px;border:0;background:#f72585;color:#fff;cursor:pointer}</style></head>
+<body><h1>🏎️ Booth Racer</h1><p>Race your caster booth! ← → steer, ↑ boost. Dodge cables &amp; cameras, grab coffee ☕.</p>
+<p>Score: <b id="s">0</b> &nbsp; Best: <b id="b">0</b></p>
+<canvas id="c" width="480" height="560"></canvas><br><br><button onclick="start()">Start Race</button>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');let p,o,score,speed,run,keys={};
+addEventListener('keydown',e=>keys[e.key]=1);addEventListener('keyup',e=>keys[e.key]=0);
+cv.addEventListener('touchmove',e=>{p.x=e.touches[0].clientX-cv.getBoundingClientRect().left-25;e.preventDefault()},{passive:false});
+function start(){p={x:215,y:470};o=[];score=0;speed=4;run=1;loop()}
+function spawn(){const t=Math.random()<.25?'☕':(Math.random()<.5?'🎥':'🔌');o.push({x:20+Math.random()*410,y:-40,t})}
+function loop(){if(!run)return;score++;if(score%45==0)spawn();speed=4+score/900;
+if(keys.ArrowLeft)p.x-=6;if(keys.ArrowRight)p.x+=6;if(keys.ArrowUp)speed+=4;
+p.x=Math.max(10,Math.min(420,p.x));
+x.clearRect(0,0,480,560);x.fillStyle='#223';x.fillRect(40,0,400,560);
+x.strokeStyle='#fff';x.setLineDash([30,30]);x.lineDashOffset=-score*2;
+[140,240,340].forEach(l=>{x.beginPath();x.moveTo(l,0);x.lineTo(l,560);x.stroke()});
+x.font='44px serif';x.fillText('🎙️',p.x,p.y+40);x.font='16px sans-serif';x.fillStyle='#4cc9f0';x.fillText('BOOTH',p.x+2,p.y+58);
+o=o.filter(e=>e.y<600);for(const e of o){e.y+=speed;x.font='36px serif';x.fillText(e.t,e.x,e.y);
+if(Math.abs(e.x-p.x)<38&&Math.abs(e.y-(p.y+30))<42){if(e.t=='☕'){score+=200;e.y=999}else{run=0;
+let best=Math.max(score,+localStorage.br||0);localStorage.br=best;
+x.fillStyle='#fff';x.font='bold 34px sans-serif';x.fillText('CRASHED! '+score,130,280)}}}
+document.getElementById('s').textContent=score;document.getElementById('b').textContent=localStorage.br||0;
+requestAnimationFrame(loop)}
+document.getElementById('b').textContent=localStorage.br||0;
+x.fillStyle='#fff';x.font='24px sans-serif';x.fillText('Press Start Race',150,280);
+</script></body></html>
