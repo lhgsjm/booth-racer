@@ -19,11 +19,13 @@ nav,.stats{margin:8px 0}nav>*{flex:1}#go{flex:2}#feed{color:#ff92bb;font: bold 1
 <a id="save" download="booth-racer.png" hidden>Save share card · PNG</a>
 </article><aside><small>GRID / SIMULATED FEED</small><p id="feed"></p><p id="result" role="status">Ready for broadcast</p>
 <h2>LOCAL TOP 5</h2><ol id="board"></ol><h2>CASTER GUIDE</h2>
-<p>← → or drag to steer. Hold ↑ or Boost for double pace and distance points.</p><p>☕ Coffee +200<br>🎥 Cameras &amp; 🔌 cables end your run. Survive all three rounds!</p></aside></section></main>
+<p>← → or drag to steer. Hold ↑ or Boost for double pace and distance points (3s max).</p><p>☕ Coffee +200 pts and +1s boost<br>🎥 Cameras &amp; 🔌 cables end your run. Survive all three rounds!</p></aside></section></main>
 <script>
 const $=id=>document.getElementById(id),cv=$('c'),x=cv.getContext('2d'),mode=$('mode');
 const rounds=[{name:'OPENING',kills:2},{name:'RETAKE',kills:5},{name:'CLUTCH',kills:8}];
 const keys=new Set(),scores={},duration=900;
+const second=60,capacity=3*second;
+let charge=capacity;
 let p=240,o=[],score=0,ticks=0,level=0,road=0,next=0,run=false,held=false,enabled=true,audio,last,lag;
 function tone(hz){
   if(!enabled||!window.AudioContext)return;
@@ -77,6 +79,7 @@ function start(){
   if(run)return;
   run=true;mode.disabled=true;$('save').hidden=true;
   p=240;o=[];score=ticks=level=road=lag=0;next=100;
+  charge=capacity;
   $('result').textContent='On air · 45 seconds to victory';$('go').disabled=true;
   feed();tone(440);last=performance.now();requestAnimationFrame(loop);
 }
@@ -97,7 +100,8 @@ function finish(title){
   $('save').href=card.toDataURL();$('save').hidden=false;
 }
 function step(){
-  const pace=held||keys.has('ArrowUp')?2:1;
+  const pace=charge>0&&(held||keys.has('ArrowUp'))?2:1;
+  if(pace===2)charge--;
   const pressure=rounds[level].kills+mode.selectedIndex;
   const speed=(2.5+pressure*.45)*pace;
   score+=pace;road+=speed;
@@ -110,6 +114,7 @@ function step(){
     e.y+=speed;
     if(Math.abs(e.x-p)<39&&Math.abs(e.y-490)<40){
       if(e.t!=='☕')return finish('CRASHED');
+      charge=Math.min(capacity,charge+second);
       score+=200;e.y=600;tone(960);
     }
   }
@@ -133,6 +138,23 @@ function draw(title){
   for(const e of o)x.fillText(e.t,e.x,e.y+12);
   x.fillStyle=accent;x.fillRect(p-26,462,52,62);x.fillStyle='#071329';x.fillRect(p-23,465,46,42);
   x.fillText('🎙️',p,499);x.font='bold 13px monospace';x.fillText('BOOTH',p,520);
+  if(run){
+    x.fillStyle='#071329';x.fillRect(40,530,400,30);
+    x.fillStyle=charge?accent:'#ff92bb';x.font='bold 18px monospace';
+    x.fillText(`BOOST ${(Math.ceil(charge*10/second)/10).toFixed(1)}s`,110,551);
+    x.fillStyle='#365079';x.fillRect(180,540,250,10);
+    x.fillStyle=accent;x.fillRect(180,540,250*charge/capacity,10);
+    const elapsed=ticks%duration;
+    if(elapsed<2*second){
+      const r=rounds[level];
+      x.save();x.globalAlpha=Math.min(1,(2*second-elapsed)/30);
+      x.fillStyle='#071329df';x.fillRect(40,12,400,58);
+      x.fillStyle=accent;x.font='bold 16px monospace';x.fillText('GRID / SIMULATED FEED',240,33);
+      x.fillStyle='white';x.font='bold 21px monospace';
+      x.fillText(`${r.name} · ${r.kills} KILLS · ${level?'SPEED ↑':'GO!'}`,240,59,386);
+      x.restore();
+    }
+  }
   if(title){
     x.fillStyle='#071329ed';x.fillRect(40,185,400,146);
     x.fillStyle=accent;x.font='italic 900 42px system-ui';x.fillText(title,240,250);
@@ -141,7 +163,7 @@ function draw(title){
 }
 function loop(now){
   lag+=Math.min(100,now-last);last=now;
-  while(run&&lag>=1000/60){lag-=1000/60;step()}
+  while(run&&lag>=1000/second){lag-=1000/second;step()}
   if(run){draw();$('go').textContent=Math.ceil((2700-ticks)/60)+'s left';requestAnimationFrame(loop)}
 }
 $('go').onclick=start;
